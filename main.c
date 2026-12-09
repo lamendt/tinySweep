@@ -47,14 +47,16 @@ static void flag(int x, int y);
 static void clear(int x, int y);
 static void render(int x, int y);
 static void forAdjacent(int x, int y, void (*func)(int,int));
+static void adjminesinc(int x, int y);
 
 state grid[480];
 int gridx = 16, gridy = 16;
-int cursx = 0, cursy = 0;
 int numMines = 40;
 int toClear = 216;
+int cursx = 0, cursy = 0;
 unsigned short ws[4];
 unsigned int rng;
+int adjmines;
 
 #define BUF_SIZE 8
 char inputBuf[BUF_SIZE];
@@ -85,25 +87,22 @@ void main() {
         setCurs(cursx*2+1,cursy+1);
         read(inputBuf,BUF_SIZE,0);
         switch (inputBuf[0]) {
-        case '\x1b':
-            switch (inputBuf[2]) {
-            case 'D':
-                if (cursx > 0) cursx--;
-                break;
-            case 'C':
-                if (cursx < gridx - 1) cursx++;
-                break;
-            case 'A':
-                if (cursy > 0) cursy--;
-                break;
-            default:
-                if (cursy < gridy - 1) cursy++;
-            }
+        case 'a':
+            if (cursx > 0) cursx--;
             break;
-        case '1':
+        case 'd':
+            if (cursx < gridx - 1) cursx++;
+            break;
+        case 'w':
+            if (cursy > 0) cursy--;
+            break;
+        case 's':
+            if (cursy < gridy - 1) cursy++;
+            break;
+        case ';':
             clear(cursx,cursy);
             break;
-        case '2':
+        case '\'':
             flag(cursx,cursy);
         }
     }
@@ -121,18 +120,16 @@ void generateGrid() {
     }
     for (int i = 0; i < gridx * gridy; i++) {
         render(i%gridx,i/gridx);
-        char adjmines = 0;
+        adjmines = 0;
         if (grid[i] != MINE) {
-            for (int offx = -1; offx <= 1; offx++) {
-                for (int offy = -gridx; offy <= gridx; offy += gridx) {
-                    int nextx = i%gridx + offx;
-                    int nexty = i/gridx + offy/gridx;
-                    if (nextx >= 0 && nextx < gridx && nexty >= 0 && nexty < gridy && grid[i+offx+offy] == MINE) adjmines++;
-                }
-            }
+            forAdjacent(i%gridx,i/gridy,adjminesinc);
             grid[i] = adjmines;
         }
     }
+}
+
+void adjminesinc(int x, int y) {
+    if (grid[x+y*gridx] == MINE) adjmines++;
 }
 
 void flag(int x, int y) {
@@ -151,13 +148,7 @@ void clear(int x, int y) {
         toClear--;
         render(x, y);
         if ((grid[idx] & MASK) == 0) {
-            for (int offx = -1; offx <= 1; offx++) {
-                for (int offy = -1; offy <= 1; offy++) {
-                    int nextx = x + offx;
-                    int nexty = y + offy;
-                    if (nextx >= 0 && nextx < gridx && nexty >= 0 && nexty < gridy) clear(x + offx, y + offy);
-                }
-            }
+            forAdjacent(x,y,clear);
         }
     }
 }

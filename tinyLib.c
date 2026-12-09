@@ -62,10 +62,10 @@ static void exit() {
 
 static long ioctl(int op, void* p) {
     long n;
-    register long r10 asm("r10") = 0;
-    register long r8 asm("r8") = 0;
-    register long r9 asm("r9") = 0;
-    asm volatile("syscall": "=a"(n): "a"(16), "D"(0), "S"(op), "d"(p), "r"(r10),"r"(r8),"r"(r9): "rcx", "r11", "memory");
+    //register long r10 asm("r10") = 0;
+    //register long r8 asm("r8") = 0;
+    //register long r9 asm("r9") = 0;
+    asm volatile("syscall": "=a"(n): "a"(16), "D"(0), "S"(op), "d"(p): "rcx", "r11", "memory");
     return n;
 }
 
