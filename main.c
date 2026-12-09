@@ -6,12 +6,14 @@
 
 #ifdef USEARGS
 
-char** args;
+char* args;
 
     __attribute__((section(".text.startup"), naked, noreturn))
 void _start(void) {
     asm volatile(
-        "lea 8(%%rsp), %%rax\n\t" // rax = rsp + 8 = &argv
+        "pop %%rax\n\t" // rax = rsp + 8 = &argv
+        "pop %%rax\n\t"
+        "pop %%rax\n\t"
         "mov %%rax, %0\n\t"
         "call main\n\t"
         : "=m"(args)
@@ -44,9 +46,9 @@ static void generateGrid();
 static void flag(int x, int y);
 static void clear(int x, int y);
 static void render(int x, int y);
-static void lose();
+static void forAdjacent(int x, int y, void (*func)(int,int));
 
-state grid[10000];
+state grid[480];
 int gridx = 16, gridy = 16;
 int cursx = 0, cursy = 0;
 int numMines = 40;
@@ -58,21 +60,19 @@ unsigned int rng;
 char inputBuf[BUF_SIZE];
 
 void main() {
-    if (args[1]) { 
-        switch (args[1][0])
-        {
-        case 'b':
-            gridx = 9;
-            gridy = 9;
-            numMines = 10;
-            toClear = 71;
-            break;
-        case 'e':
-            gridx = 30;
-            gridy = 16;
-            numMines = 99;
-            toClear = 381;
-        }
+    switch (*args)
+    {
+    case 'b':
+        gridx = 9;
+        gridy = 9;
+        numMines = 10;
+        toClear = 71;
+        break;
+    case 'e':
+        gridx = 30;
+        gridy = 16;
+        numMines = 99;
+        toClear = 381;
     }
     alternateBuffer();
     clearScreen();
@@ -112,10 +112,6 @@ void main() {
 }
 
 void generateGrid() {
-    for (int i = 0; i < gridx * gridy; i++) {
-        grid[i] = 0;
-        render(i%gridx,i/gridx);
-    }
     for (int m = 0; m < numMines; m++) {
         int i;
         do {
@@ -124,16 +120,17 @@ void generateGrid() {
         grid[i] = MINE;
     }
     for (int i = 0; i < gridx * gridy; i++) {
-        char mines = 0;
+        render(i%gridx,i/gridx);
+        char adjmines = 0;
         if (grid[i] != MINE) {
             for (int offx = -1; offx <= 1; offx++) {
                 for (int offy = -gridx; offy <= gridx; offy += gridx) {
                     int nextx = i%gridx + offx;
                     int nexty = i/gridx + offy/gridx;
-                    if (nextx >= 0 && nextx < gridx && nexty >= 0 && nexty < gridy && grid[i+offx+offy] == MINE) mines++;
+                    if (nextx >= 0 && nextx < gridx && nexty >= 0 && nexty < gridy && grid[i+offx+offy] == MINE) adjmines++;
                 }
             }
-            grid[i] = mines;
+            grid[i] = adjmines;
         }
     }
 }
@@ -145,6 +142,10 @@ void flag(int x, int y) {
 
 void clear(int x, int y) {
     int idx = x + y*gridx;
+    if ((grid[idx] & MASK) == MINE) {
+        toClear = 0;
+        return;
+    }
     if (!(grid[idx] & (FLAGGED | CLEARED))) { 
         grid[idx] = CLEARED | grid[idx];
         toClear--;
@@ -169,11 +170,6 @@ void render(int x, int y) {
             prints(" ");
             return;
         }
-        if ((tile & MASK) == MINE) {
-            prints("*");
-            toClear = 0;
-            return;
-        }
         prints("\x1b[34m");
         printnSmall(tile & MASK);
     }
@@ -182,5 +178,16 @@ void render(int x, int y) {
     }
     else {
         prints("\x1b[m=");
+    }
+}
+
+void forAdjacent(int x, int y, void (*func)(int,int)) {
+    int idx = x + y*gridx;
+    for (int offx = -1; offx <= 1; offx++) {
+        for (int offy = -1; offy <= 1; offy++) {
+            int nextx = x + offx;
+            int nexty = y + offy;
+            if (nextx >= 0 && nextx < gridx && nexty >= 0 && nexty < gridy) func(x+offx,y+offy);
+        }
     }
 }
